@@ -174,7 +174,7 @@ public class HawkDelegatingHandler : DelegatingHandler
             return;
         }
         var authorization = authorizations.FirstOrDefault();
-        if (authorization == null || !authorization.StartsWith("Hawk "))
+        if (authorization == null || !authorization.StartsWith("Hawk ", StringComparison.Ordinal))
         {
             return;
         }
@@ -236,7 +236,7 @@ public class HawkDelegatingHandler : DelegatingHandler
         }
 
         var authorization = authorizations.FirstOrDefault();
-        if (authorization == null || !authorization.StartsWith("Hawk "))
+        if (authorization == null || !authorization.StartsWith("Hawk ", StringComparison.Ordinal))
         {
             return;
         }

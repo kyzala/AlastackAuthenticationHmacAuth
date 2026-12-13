@@ -1,5 +1,6 @@
 using Alastack.HmacAuth.Credentials;
 using Microsoft.EntityFrameworkCore;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Alastack.HmacAuth.EFCore;
 
@@ -9,6 +10,8 @@ namespace Alastack.HmacAuth.EFCore;
 /// <typeparam name="TCredential">A credential type.</typeparam>
 public class EFCoreCredentialProvider<TCredential> : ICredentialProvider<TCredential> where TCredential : class
 {
+    private const string AotWarningMessage = "EF Core is not fully compatible with trimming or Native AOT. Use MemoryCredentialProvider or SqlCredentialProvider for Native AOT applications.";
+
     /// <summary>
     /// <see cref="EFCoreCredentialProviderSettings"/>.
     /// </summary>
@@ -22,6 +25,8 @@ public class EFCoreCredentialProvider<TCredential> : ICredentialProvider<TCreden
     /// <param name="optionsBuilder">Provides a simple API surface for configuring <see cref="DbContextOptions{TContext}" />.</param>
     /// <param name="tableName">Credential table name.</param>
     /// <param name="keyName">Credential table key name.</param>
+    [RequiresUnreferencedCode(AotWarningMessage)]
+    [RequiresDynamicCode(AotWarningMessage)]
     public EFCoreCredentialProvider(DbContextOptionsBuilder<CredentialContext<TCredential>> optionsBuilder, string tableName, string keyName)
         : this(optionsBuilder.Options, tableName, keyName)
     {
@@ -32,6 +37,8 @@ public class EFCoreCredentialProvider<TCredential> : ICredentialProvider<TCreden
     /// </summary>
     /// <param name="optionsBuilder">Provides a simple API surface for configuring <see cref="DbContextOptions{TContext}" />.</param>
     /// <param name="settings"><see cref="EFCoreCredentialProviderSettings"/>.</param>
+    [RequiresUnreferencedCode(AotWarningMessage)]
+    [RequiresDynamicCode(AotWarningMessage)]
     public EFCoreCredentialProvider(DbContextOptionsBuilder<CredentialContext<TCredential>> optionsBuilder, EFCoreCredentialProviderSettings settings)
         : this(optionsBuilder.Options, settings)
     {
@@ -43,6 +50,8 @@ public class EFCoreCredentialProvider<TCredential> : ICredentialProvider<TCreden
     /// <param name="contextOptions">The options to be used by a <see cref="CredentialContext{TCredential}" />.</param>
     /// <param name="tableName">Credential table name.</param>
     /// <param name="keyName">Credential table key name.</param>
+    [RequiresUnreferencedCode(AotWarningMessage)]
+    [RequiresDynamicCode(AotWarningMessage)]
     public EFCoreCredentialProvider(DbContextOptions<CredentialContext<TCredential>> contextOptions, string tableName, string keyName)
         : this(contextOptions, new EFCoreCredentialProviderSettings { TableName = tableName, KeyName = keyName })
     {
@@ -53,6 +62,8 @@ public class EFCoreCredentialProvider<TCredential> : ICredentialProvider<TCreden
     /// </summary>
     /// <param name="contextOptions">The options to be used by a <see cref="CredentialContext{TCredential}" />.</param>
     /// <param name="settings"><see cref="EFCoreCredentialProviderSettings"/>.</param>
+    [RequiresUnreferencedCode(AotWarningMessage)]
+    [RequiresDynamicCode(AotWarningMessage)]
     public EFCoreCredentialProvider(DbContextOptions<CredentialContext<TCredential>> contextOptions, EFCoreCredentialProviderSettings settings)
     {
         _contextOptions = contextOptions;

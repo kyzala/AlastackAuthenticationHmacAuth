@@ -17,7 +17,7 @@ internal static partial class ServerLogMessages
     [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Authentication failed: expected {Expected} authorization parameters but found {Count}. Scheme={Scheme} Path={Path}")]
     public static partial void UnexpectedParameterCount(ILogger logger, int expected, int count, string scheme, PathString path);
 
-    [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "Invalid authorization parameters. Scheme={Scheme} Path={Path}")]
+    [LoggerMessage(EventId = 4, Level = LogLevel.Warning, Message = "Invalid authorization parameters. Scheme={Scheme} Path={Path}")]
     public static partial void InvalidAuthorizationParameters(ILogger logger, Exception exception, string scheme, PathString path);
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Authentication rejected: replay request. Scheme={Scheme} Id={Id} Nonce={Nonce}")]

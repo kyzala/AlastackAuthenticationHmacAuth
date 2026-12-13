@@ -2,6 +2,7 @@ using Alastack.HmacAuth.Credentials;
 using System.Collections.Concurrent;
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
 
@@ -12,7 +13,9 @@ namespace Alastack.HmacAuth.Sql;
 /// </summary>
 /// <typeparam name="TCredential">A credential type.</typeparam>
 /// <typeparam name="TConnection">A connection type.</typeparam>
-public class SqlCredentialProvider<TCredential, TConnection> : ICredentialProvider<TCredential> where TConnection : IDbConnection, new()
+public class SqlCredentialProvider<
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
+    TCredential, TConnection> : ICredentialProvider<TCredential> where TConnection : IDbConnection, new()
 {
     private static readonly ConcurrentDictionary<Type, Dictionary<string, PropertyInfo>> PropertyMaps = new();
 
@@ -84,7 +87,11 @@ public class SqlCredentialProvider<TCredential, TConnection> : ICredentialProvid
 
     private static TCredential Map(IDataRecord record)
     {
-        var propertyMap = PropertyMaps.GetOrAdd(typeof(TCredential), CreatePropertyMap);
+        if (!PropertyMaps.TryGetValue(typeof(TCredential), out var propertyMap))
+        {
+            propertyMap = CreatePropertyMap(typeof(TCredential));
+            PropertyMaps.TryAdd(typeof(TCredential), propertyMap);
+        }
         var credential = Activator.CreateInstance<TCredential>()!;
         for (var i = 0; i < record.FieldCount; i++)
         {
@@ -102,7 +109,7 @@ public class SqlCredentialProvider<TCredential, TConnection> : ICredentialProvid
         return credential;
     }
 
-    private static Dictionary<string, PropertyInfo> CreatePropertyMap(Type type)
+    private static Dictionary<string, PropertyInfo> CreatePropertyMap([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type)
     {
         var map = new Dictionary<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))

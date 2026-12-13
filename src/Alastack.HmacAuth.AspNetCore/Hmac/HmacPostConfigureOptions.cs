@@ -31,7 +31,7 @@ public class HmacPostConfigureOptions : IPostConfigureOptions<HmacOptions>
     public void PostConfigure(string? name, HmacOptions options)
     {
         options.ReplayRequestValidator ??= new ReplayRequestValidator(_dataCache, _loggerFactory?.CreateLogger<ReplayRequestValidator>());
-        options.CredentialCache ??= new CredentialCache<HmacCredential>(_dataCache, _loggerFactory?.CreateLogger<CredentialCache<HmacCredential>>());
+        options.CredentialCache ??= new CredentialCache<HmacCredential>(_dataCache, CredentialJsonContext.Default.HmacCredential, _loggerFactory?.CreateLogger<CredentialCache<HmacCredential>>());
         options.CryptoFactory ??= new DefaultCryptoFactory();
         options.AuthorizationParameterExtractor ??= new HmacParameterExtractor();
         options.HostResolver ??= new DefaultHostResolver();

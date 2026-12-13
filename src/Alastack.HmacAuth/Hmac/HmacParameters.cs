@@ -1,4 +1,6 @@
-﻿namespace Alastack.HmacAuth;
+﻿using System.Globalization;
+
+namespace Alastack.HmacAuth;
 
 /// <summary>
 /// Represents the parsed HMAC-based authentication header parameters
@@ -66,7 +68,7 @@ public class HmacParameters
         {
             Scheme = authVal["scheme"],
             AppId = authVal["appId"],
-            Timestamp = long.Parse(authVal["timestamp"]),
+            Timestamp = long.Parse(authVal["timestamp"], CultureInfo.InvariantCulture),
             Nonce = authVal["nonce"],
             Signature = authVal["signature"],
             PayloadHash = authVal["payloadHash"]

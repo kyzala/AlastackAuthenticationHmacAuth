@@ -49,7 +49,7 @@ public class HmacHandler : AuthenticationHandler<HmacOptions>
             return HandleFailureAuthenticateResult("Missing Authorization header.");
         }
         var authorHeaderValue = authorization.First();
-        if (authorHeaderValue is null || !authorHeaderValue.StartsWith(HmacDefaults.AuthenticationScheme))
+        if (authorHeaderValue is null || !authorHeaderValue.StartsWith(HmacDefaults.AuthenticationScheme + " ", StringComparison.Ordinal))
         {
             ServerLogMessages.InvalidAuthorizationScheme(Logger, HmacDefaults.AuthenticationScheme, Request.Path);
             return HandleFailureAuthenticateResult("Invalid authorization scheme.");
@@ -62,7 +62,7 @@ public class HmacHandler : AuthenticationHandler<HmacOptions>
             if (rawParams.Count != 6)
             {
                 ServerLogMessages.UnexpectedParameterCount(Logger, 6, rawParams.Count, HmacDefaults.AuthenticationScheme, Request.Path);
-                return HandleFailureAuthenticateResult("Error authorization parameters.");
+                return HandleFailureAuthenticateResult("Invalid authorization parameters.");
             }
             authParams = HmacParameters.Parse(rawParams);
         }
@@ -73,7 +73,7 @@ public class HmacHandler : AuthenticationHandler<HmacOptions>
         }
         if (Options.MaxReplayRequestAge > 0)
         {
-            string nonceKey = String.IsNullOrWhiteSpace(Options.CacheKeyPrefix) ? authParams.AppId : $"{Options.CacheKeyPrefix}||{authParams.AppId}||{authParams.Nonce}";
+            var nonceKey = CredentialResolver.GetNonceKey(Options.CacheKeyPrefix, authParams.AppId, authParams.Nonce);
             var result = await Options.ReplayRequestValidator.ValidateAsync(nonceKey, authParams.Nonce, authParams.Timestamp, Options.MaxReplayRequestAge);
             if (result)
             {
@@ -82,31 +82,19 @@ public class HmacHandler : AuthenticationHandler<HmacOptions>
             }
         }
 
-        HmacCredential? credential = null;
-        string cacheKey = String.IsNullOrWhiteSpace(Options.CacheKeyPrefix) ? authParams.AppId : $"{Options.CacheKeyPrefix}||{authParams.AppId}";
-        // Get credential from cache.
-        if (Options.CredentialCacheTime > 0)
-        {
-            credential = await Options.CredentialCache.GetCredentialAsync(cacheKey);
-        }
+        var cacheKey = CredentialResolver.GetCredentialKey(Options.CacheKeyPrefix, authParams.AppId);
+        var credential = await CredentialResolver.ResolveAsync(
+            Options.CredentialProvider,
+            Options.CredentialCache,
+            Options.CredentialCacheTime,
+            cacheKey,
+            authParams.AppId,
+            static credential => credential.AppSecret != null,
+            Logger,
+            HmacDefaults.AuthenticationScheme);
         if (credential == null)
         {
-            // Get credential from provider.
-            try
-            {
-                credential = await Options.CredentialProvider.GetCredentialAsync(authParams.AppId);
-            }
-            catch (Exception ex)
-            {
-                ServerLogMessages.CredentialProviderFailed(Logger, ex, HmacDefaults.AuthenticationScheme, authParams.AppId);
-                throw;
-            }
-            if (credential == null || credential.AppSecret == null)
-            {
-                ServerLogMessages.CredentialNotFound(Logger, HmacDefaults.AuthenticationScheme, authParams.AppId);
-                return HandleFailureAuthenticateResult("Invalid credential.");
-            }
-            await Options.CredentialCache.SetCredentialAsync(cacheKey, credential, Options.CredentialCacheTime);
+            return HandleFailureAuthenticateResult("Invalid credential.");
         }
 
         var crypto = Options.CryptoFactory.Create(credential.HmacAlgorithm, credential.HashAlgorithm, credential.AppSecret);
@@ -114,7 +102,7 @@ public class HmacHandler : AuthenticationHandler<HmacOptions>
         if (Options.RequireTimeSkewValidation)
         {
             var serverTimestamp = TimeProvider.GetUtcNow().ToUnixTimeMilliseconds() + Options.TimeOffsetMilliseconds;
-            if (Math.Abs(serverTimestamp - authParams.Timestamp * 1000) > Options.TimeSkew * 1000)
+            if (!RequestTimestampValidator.IsWithinSkew(authParams.Timestamp, serverTimestamp, Options.TimeSkew))
             {
                 ServerLogMessages.StaleTimestamp(Logger, HmacDefaults.AuthenticationScheme, authParams.AppId, authParams.Timestamp, serverTimestamp / 1000, Options.TimeSkew);
                 return HandleFailureAuthenticateResult("Stale timestamp.");
@@ -168,7 +156,7 @@ public class HmacHandler : AuthenticationHandler<HmacOptions>
     /// <returns>A task that represents the asynchronous challenge operation</returns>
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
-        if (Options.EnableChallenge && Context.Items.TryGetValue("hawk:www-authenticate", out var wwwAuthenticate))
+        if (Options.EnableChallenge && Context.Items.TryGetValue(AuthenticationFailureResult.WwwAuthenticateItemKey, out var wwwAuthenticate))
         {
             Response.Headers["WWW-Authenticate"] = (string)wwwAuthenticate!;
         }
@@ -198,11 +186,6 @@ public class HmacHandler : AuthenticationHandler<HmacOptions>
     /// <returns>An authentication failure result</returns>
     protected virtual AuthenticateResult HandleFailureAuthenticateResult(string failureMessage)
     {
-        if (Options.EnableChallenge)
-        {
-            var wwwAuthenticate = $"{HmacDefaults.AuthenticationScheme} error=\"{failureMessage}\"";
-            Context.Items["hawk:www-authenticate"] = wwwAuthenticate;
-        }
-        return AuthenticateResult.Fail(failureMessage);
+        return AuthenticationFailureResult.Create(Context, Options.EnableChallenge, HmacDefaults.AuthenticationScheme, failureMessage);
     }
 }

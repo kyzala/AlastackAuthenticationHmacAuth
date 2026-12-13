@@ -8,29 +8,10 @@ public class HmacConfigValidator : IConfigValidator<HmacSettings>
     /// <inheritdoc />
     public ConfigValidationResult Validate(HmacSettings options)
     {
-        string? validationMessage = null;
-        if (String.IsNullOrWhiteSpace(options.AppId))
-        {
-            validationMessage = $"{nameof(options.AppId)} must not be null or whitespace.";
-        }
-        if (String.IsNullOrWhiteSpace(options.AppSecret))
-        {
-            validationMessage += $"{nameof(options.AppSecret)} must not be null or whitespace.";
-        }
-        if (String.IsNullOrWhiteSpace(options.HmacAlgorithm))
-        {
-            validationMessage += $"{nameof(options.HmacAlgorithm)} must not be null or whitespace.";
-        }
-        if (String.IsNullOrWhiteSpace(options.HashAlgorithm))
-        {
-            validationMessage += $"{nameof(options.HashAlgorithm)} must not be null or whitespace.";
-        }
-
-        if (validationMessage != null)
-        {
-            return ConfigValidationResult.Fail(validationMessage);
-        }
-
-        return ConfigValidationResult.Success;
+        return RequiredSettingsValidator.Validate(
+            (nameof(options.AppId), options.AppId),
+            (nameof(options.AppSecret), options.AppSecret),
+            (nameof(options.HmacAlgorithm), options.HmacAlgorithm),
+            (nameof(options.HashAlgorithm), options.HashAlgorithm));
     }
 }

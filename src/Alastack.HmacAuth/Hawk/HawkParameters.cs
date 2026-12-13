@@ -1,4 +1,6 @@
-﻿namespace Alastack.HmacAuth;
+﻿using System.Globalization;
+
+namespace Alastack.HmacAuth;
 
 /// <summary>
 /// Represents the parsed Hawk authentication header parameters
@@ -96,7 +98,7 @@ public class HawkParameters
         {
             Scheme = authVal["scheme"],
             Id = authVal["id"],
-            Ts = long.Parse(authVal["ts"]),
+            Ts = long.Parse(authVal["ts"], CultureInfo.InvariantCulture),
             Nonce = authVal["nonce"],
             Mac = authVal["mac"],
             Ext = authVal.ContainsKey("ext") ? authVal["ext"] : null,

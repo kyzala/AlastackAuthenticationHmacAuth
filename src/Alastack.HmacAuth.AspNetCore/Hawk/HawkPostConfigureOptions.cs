@@ -31,7 +31,7 @@ public class HawkPostConfigureOptions : IPostConfigureOptions<HawkOptions>
     public void PostConfigure(string? name, HawkOptions options)
     {
         options.ReplayRequestValidator ??= new ReplayRequestValidator(_dataCache, _loggerFactory?.CreateLogger<ReplayRequestValidator>());
-        options.CredentialCache ??= new CredentialCache<HawkCredential>(_dataCache, _loggerFactory?.CreateLogger<CredentialCache<HawkCredential>>());
+        options.CredentialCache ??= new CredentialCache<HawkCredential>(_dataCache, CredentialJsonContext.Default.HawkCredential, _loggerFactory?.CreateLogger<CredentialCache<HawkCredential>>());
         options.CryptoFactory ??= new DefaultCryptoFactory();
         options.AuthorizationParameterExtractor ??= new HawkParameterExtractor();
         options.HostResolver ??= new DefaultHostResolver();

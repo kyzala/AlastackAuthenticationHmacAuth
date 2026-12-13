@@ -5,6 +5,10 @@
 
   <PropertyGroup>
     <TargetFrameworks>net11.0;net10.0;net8.0</TargetFrameworks>
+    <!-- Opt out per project when the dependency itself is not trimming/Native AOT compatible. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Keep the trimming and Native AOT analyzers as a regression gate for the AOT compatible packages. -->
+    <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL3050;IL2070;IL2091</WarningsAsErrors>
   </PropertyGroup>
 
 </Project>

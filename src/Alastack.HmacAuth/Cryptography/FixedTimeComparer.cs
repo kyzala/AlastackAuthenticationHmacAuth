@@ -1,6 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-
 namespace Alastack.HmacAuth;
 
 /// <summary>
@@ -20,10 +17,16 @@ public static class FixedTimeComparer
         {
             return true;
         }
-        if (left is null || right is null)
+        if (left is null || right is null || left.Length != right.Length)
         {
             return false;
         }
-        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(left), Encoding.UTF8.GetBytes(right));
+        // Length is public information; the content is compared in constant time without allocating buffers.
+        var difference = 0;
+        for (var i = 0; i < left.Length; i++)
+        {
+            difference |= left[i] ^ right[i];
+        }
+        return difference == 0;
     }
 }

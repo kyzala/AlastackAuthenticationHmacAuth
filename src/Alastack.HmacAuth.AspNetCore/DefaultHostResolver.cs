@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Http;
 
 namespace Alastack.HmacAuth.AspNetCore;
@@ -20,7 +21,7 @@ public class DefaultHostResolver : IHostResolver
         if (hosts.Length > 0)
         {
             var hostArray = hosts[0].Split(':');
-            if (hostArray.Length == 2 && int.TryParse(hostArray[1], out var port) && port is >= 0 and <= 65535)
+            if (hostArray.Length == 2 && int.TryParse(hostArray[1], NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port is >= 0 and <= 65535)
             {
                 return new HostString(hostArray[0], port);
             }

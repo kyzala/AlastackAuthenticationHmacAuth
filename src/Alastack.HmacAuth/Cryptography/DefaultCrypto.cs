@@ -20,16 +20,23 @@ public class DefaultCrypto : ICrypto
     /// <param name="key">The key to use in the HMAC calculation.</param>
     public DefaultCrypto(string hmacAlgorithmName, string hashAlgorithmName, byte[] key)
     {
-        _hmacAlgorithmName = hmacAlgorithmName;
-        _hashAlgorithmName = hashAlgorithmName;
+        _hmacAlgorithmName = hmacAlgorithmName.ToUpperInvariant();
+        _hashAlgorithmName = hashAlgorithmName.ToUpperInvariant();
         _key = key;
     }
 
     /// <inheritdoc />
     public byte[] CalculateHash(byte[] buffer)
     {
-        using var hashAlgorithm = CreateHashAlgorithm(_hashAlgorithmName);
-        return hashAlgorithm!.ComputeHash(buffer);
+        return _hashAlgorithmName switch
+        {
+            "MD5" => MD5.HashData(buffer),
+            "SHA1" => SHA1.HashData(buffer),
+            "SHA256" => SHA256.HashData(buffer),
+            "SHA384" => SHA384.HashData(buffer),
+            "SHA512" => SHA512.HashData(buffer),
+            _ => throw new ArgumentException($"Unsupported algorithm: {_hashAlgorithmName}")
+        };
     }
 
     /// <inheritdoc />
@@ -49,40 +56,14 @@ public class DefaultCrypto : ICrypto
     /// <inheritdoc />
     public byte[] CalculateMac(byte[] buffer)
     {
-        //using var hmac = HMAC.Create(_hmacAlgorithmName);
-        //hmac!.Key = _key;
-        //return hmac.ComputeHash(buffer);
-
-        using var hmac = CreateHmacAlgorithm(_hmacAlgorithmName, _key);
-        return hmac.ComputeHash(buffer);
-    }
-
-    private static HashAlgorithm CreateHashAlgorithm(string algorithmName)
-    {
-        return algorithmName.ToUpperInvariant() switch
+        return _hmacAlgorithmName switch
         {
-            "MD5" => MD5.Create(),
-            "SHA1" => SHA1.Create(),
-            "SHA256" => SHA256.Create(),
-            "SHA384" => SHA384.Create(),
-            "SHA512" => SHA512.Create(),
-            _ => throw new ArgumentException($"Unsupported algorithm: {algorithmName}")
+            "HMACMD5" => HMACMD5.HashData(_key, buffer),
+            "HMACSHA1" => HMACSHA1.HashData(_key, buffer),
+            "HMACSHA256" => HMACSHA256.HashData(_key, buffer),
+            "HMACSHA384" => HMACSHA384.HashData(_key, buffer),
+            "HMACSHA512" => HMACSHA512.HashData(_key, buffer),
+            _ => throw new ArgumentException($"Unsupported HMAC algorithm: {_hmacAlgorithmName}")
         };
-    }
-
-    private static HMAC CreateHmacAlgorithm(string algorithmName, byte[] key)
-    {
-        HMAC hmac = algorithmName.ToUpperInvariant() switch
-        {
-            "HMACMD5" => new HMACMD5(),
-            "HMACSHA1" => new HMACSHA1(),
-            "HMACSHA256" => new HMACSHA256(),
-            "HMACSHA384" => new HMACSHA384(),
-            "HMACSHA512" => new HMACSHA512(),
-            _ => throw new ArgumentException($"Unsupported HMAC algorithm: {algorithmName}")
-        };
-
-        hmac.Key = key;
-        return hmac;
     }
 }

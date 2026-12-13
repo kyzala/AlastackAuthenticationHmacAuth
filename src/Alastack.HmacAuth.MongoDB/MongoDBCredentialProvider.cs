@@ -3,6 +3,7 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Conventions;
 using MongoDB.Driver;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 
 namespace Alastack.HmacAuth.MongoDB;
@@ -13,6 +14,8 @@ namespace Alastack.HmacAuth.MongoDB;
 /// <typeparam name="TCredential">A credential type.</typeparam>
 public class MongoDBCredentialProvider<TCredential> : ICredentialProvider<TCredential>
 {
+    private const string AotWarningMessage = "The MongoDB driver relies on reflection-based BSON mapping and is not compatible with Native AOT. Use MemoryCredentialProvider or SqlCredentialProvider for Native AOT applications.";
+
     private readonly IMongoDatabase _database;
 
     /// <summary>
@@ -27,6 +30,8 @@ public class MongoDBCredentialProvider<TCredential> : ICredentialProvider<TCrede
     /// <param name="databaseName">Database name.</param>
     /// <param name="collectionName">Credential collection name.</param>
     /// <param name="keyName">Credential id field name.</param>
+    [RequiresUnreferencedCode(AotWarningMessage)]
+    [RequiresDynamicCode(AotWarningMessage)]
     public MongoDBCredentialProvider(string connectionString, string databaseName, string collectionName, string keyName)
         : this(new MongoDBCredentialProviderSettings { ConnectionString = connectionString, DatabaseName = databaseName, CollectionName = collectionName, KeyName = keyName })
     {
@@ -36,6 +41,8 @@ public class MongoDBCredentialProvider<TCredential> : ICredentialProvider<TCrede
     /// Initializes a new instance of <see cref="MongoDBCredentialProvider{TCredential}"/>.
     /// </summary>
     /// <param name="settings"><see cref="MongoDBCredentialProviderSettings"/>.</param>
+    [RequiresUnreferencedCode(AotWarningMessage)]
+    [RequiresDynamicCode(AotWarningMessage)]
     public MongoDBCredentialProvider(MongoDBCredentialProviderSettings settings)
     {
         Settings = settings;

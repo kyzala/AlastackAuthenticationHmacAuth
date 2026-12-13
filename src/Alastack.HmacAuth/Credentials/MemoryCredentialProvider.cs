@@ -23,12 +23,8 @@ public class MemoryCredentialProvider<TCredential> : ICredentialProvider<TCreden
     }
 
     /// <inheritdoc />
-    public async Task<TCredential?> GetCredentialAsync(string id, CancellationToken cancellationToken = default)
+    public Task<TCredential?> GetCredentialAsync(string id, CancellationToken cancellationToken = default)
     {
-        if (_credentialData.TryGetValue(id, out TCredential? credential))
-        {
-            return await Task.FromResult<TCredential?>(credential);
-        }
-        return await Task.FromResult(default(TCredential?));
+        return Task.FromResult(_credentialData.TryGetValue(id, out TCredential? credential) ? credential : default);
     }
 }

@@ -46,26 +46,24 @@ public class DataCache : IDataCache
     }
 
     /// <inheritdoc />
-    public async Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken = default)
+    public Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken = default)
     {
         if (_distributedCache != null)
         {
-            return await _distributedCache.GetAsync(key, cancellationToken).ConfigureAwait(false);
+            return _distributedCache.GetAsync(key, cancellationToken);
         }
-        return _memoryCache!.Get<byte[]?>(key);
+        return Task.FromResult(_memoryCache!.Get<byte[]?>(key));
     }
 
     /// <inheritdoc />
-    public async Task SetAsync(string key, byte[] value, TimeSpan absoluteExpirationRelativeToNow, CancellationToken cancellationToken = default)
+    public Task SetAsync(string key, byte[] value, TimeSpan absoluteExpirationRelativeToNow, CancellationToken cancellationToken = default)
     {
         if (_distributedCache != null)
         {
             var options = new DistributedCacheEntryOptions().SetAbsoluteExpiration(absoluteExpirationRelativeToNow);
-            await _distributedCache.SetAsync(key, value, options, cancellationToken);
+            return _distributedCache.SetAsync(key, value, options, cancellationToken);
         }
-        else 
-        {
-            _memoryCache!.Set(key, value, absoluteExpirationRelativeToNow);
-        }
+        _memoryCache!.Set(key, value, absoluteExpirationRelativeToNow);
+        return Task.CompletedTask;
     }
 }

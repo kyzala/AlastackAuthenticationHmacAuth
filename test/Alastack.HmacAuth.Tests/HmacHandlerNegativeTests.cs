@@ -101,13 +101,24 @@ public class HmacHandlerNegativeTests
         Assert.Contains("Invalid authorization scheme.", response.Headers.WwwAuthenticate.ToString());
     }
 
+    [Theory]
+    [InlineData("Hmac")] // scheme without the mandatory space
+    [InlineData("Hmac:id123:1:abc:def:")] // colon instead of space
+    [InlineData("HmacId id123:1:abc:def:")] // lookalike scheme
+    public async Task SchemeWithoutSeparatingSpace_Returns401(string authorization)
+    {
+        var response = await SendAsync(authorization);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains("Invalid authorization scheme.", response.Headers.WwwAuthenticate.ToString());
+    }
+
     [Fact]
     public async Task InvalidParameters_Returns401()
     {
         // only 4 raw parameters instead of 6
         var response = await SendAsync($"Hmac id123:{NowSeconds()}:nonce123");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Contains("Error authorization parameters.", response.Headers.WwwAuthenticate.ToString());
+        Assert.Contains("Invalid authorization parameters.", response.Headers.WwwAuthenticate.ToString());
     }
 
     [Fact]
@@ -123,6 +134,16 @@ public class HmacHandlerNegativeTests
     {
         var staleTimestamp = NowSeconds() - 3600; // far outside the 300s default skew
         var response = await SendAsync($"Hmac id123:{staleTimestamp}:nonce123::AAAA");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains("Stale timestamp.", response.Headers.WwwAuthenticate.ToString());
+    }
+
+    [Theory]
+    [InlineData("9223372036854775807")] // long.MaxValue: timestamp * 1000 used to overflow
+    [InlineData("-1")]
+    public async Task InvalidTimestamp_Returns401(string timestamp)
+    {
+        var response = await SendAsync($"Hmac id123:{timestamp}:nonce123::AAAA");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Contains("Stale timestamp.", response.Headers.WwwAuthenticate.ToString());
     }

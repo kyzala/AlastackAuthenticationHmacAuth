@@ -69,7 +69,7 @@ public static class HawkCryptoExtensions
     /// <returns>A Base64-encoded payload hash</returns>
     public static string CalculatePayloadHash(this ICrypto crypto, string? payload, string? contentType)
     {
-        var normalizedString = $"hawk.1.payload\n{contentType?.ToLower() ?? String.Empty}\n{payload ?? String.Empty}\n";
+        var normalizedString = $"hawk.1.payload\n{contentType?.ToLowerInvariant() ?? String.Empty}\n{payload ?? String.Empty}\n";
         var hash = crypto.CalculateHash(Encoding.UTF8.GetBytes(normalizedString));
         return Convert.ToBase64String(hash);
     }
@@ -83,8 +83,30 @@ public static class HawkCryptoExtensions
     /// <returns>A Base64-encoded payload hash</returns>
     public static string CalculatePayloadHash(this ICrypto crypto, byte[] payloadBytes, string? contentType)
     {
-        string payload = Encoding.UTF8.GetString(payloadBytes);
-        return CalculatePayloadHash(crypto, payload, contentType);
+        return crypto.CalculatePayloadHash(payloadBytes.AsSpan(), contentType);
+    }
+
+    /// <summary>
+    /// Calculates the payload hash for request/response bodies directly from a buffer without duplicating the payload.
+    /// </summary>
+    /// <param name="crypto">The cryptographic instance</param>
+    /// <param name="payloadBytes">The request/response payload buffer</param>
+    /// <param name="contentType">The Content-Type header value (may be null)</param>
+    /// <returns>A Base64-encoded payload hash</returns>
+    public static string CalculatePayloadHash(this ICrypto crypto, ReadOnlySpan<byte> payloadBytes, string? contentType)
+    {
+        var contentTypeBytes = Encoding.UTF8.GetBytes((contentType ?? String.Empty).ToLowerInvariant());
+        var prefix = "hawk.1.payload\n"u8;
+        var normalized = new byte[prefix.Length + contentTypeBytes.Length + 1 + payloadBytes.Length + 1];
+        var destination = normalized.AsSpan();
+        prefix.CopyTo(destination);
+        destination = destination[prefix.Length..];
+        contentTypeBytes.CopyTo(destination);
+        destination[contentTypeBytes.Length] = (byte)'\n';
+        destination = destination[(contentTypeBytes.Length + 1)..];
+        payloadBytes.CopyTo(destination);
+        destination[payloadBytes.Length] = (byte)'\n';
+        return Convert.ToBase64String(crypto.CalculateHash(normalized));
     }
 
     //public static string CalculateHawkPayloadHash(this ICrypto crypto, Stream payloadStream, string contentType) 

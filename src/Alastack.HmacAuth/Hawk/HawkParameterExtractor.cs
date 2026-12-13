@@ -16,9 +16,13 @@ public class HawkParameterExtractor : IAuthorizationParameterExtractor
     /// <inheritdoc />
     public IDictionary<string, string> Extract(string authorization)
     {
-        var authVal = new Dictionary<string, string>();
+        var authVal = new Dictionary<string, string>(8, StringComparer.Ordinal);
         var authSpan = authorization.AsSpan();
         var index = authSpan.IndexOf(' ');
+        if (index < 0)
+        {
+            return authVal;
+        }
         authVal["scheme"] = authSpan[..index].ToString();
         authSpan = authSpan.Slice(index + 1).Trim();
         while (authSpan.Length > 4)

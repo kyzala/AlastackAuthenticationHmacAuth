@@ -82,7 +82,10 @@ public class HawkMiddleware
         {
             var stream = context.Response.Body as MemoryStream;
             var contentType = context.Response.ContentType?.Split(';')[0];
-            macParameters.Hash = crypto.CalculatePayloadHash(stream!.ToArray(), contentType);
+            if (stream != null)
+            {
+                macParameters.Hash = CalculateResponsePayloadHash(crypto, stream, contentType);
+            }
         }
         var sdContext = new HawkSpecificDataContext(context, options, credential);
         await options.Events.SetSpecificData(sdContext);
@@ -94,5 +97,13 @@ public class HawkMiddleware
         var serverAuthorization = $"{HawkDefaults.AuthenticationScheme} mac=\"{mac}\"{hash}{ext}";
         context.Response.Headers["Server-Authorization"] = serverAuthorization;
         ServerLogMessages.ServerAuthorizationAdded(_logger, credential.AuthId, context.Request.Path);
+    }
+
+    private static string CalculateResponsePayloadHash(ICrypto crypto, MemoryStream stream, string? contentType)
+    {
+        var payload = stream.TryGetBuffer(out var segment)
+            ? segment.AsSpan(0, (int)stream.Length)
+            : stream.ToArray().AsSpan();
+        return crypto.CalculatePayloadHash(payload, contentType);
     }
 }

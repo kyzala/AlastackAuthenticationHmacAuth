@@ -124,6 +124,35 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions
 
 Use `KnownIPNetworks` with `System.Net.IPNetwork` to trust a subnet (`KnownNetworks` is obsolete since .NET 8). Never trust arbitrary proxies while the app is reachable directly — a forged `X-Forwarded-Host` would change `Request.Host`.
 
+## Native AOT and trimming
+
+These packages are annotated for trimming and Native AOT where the underlying stack allows it.
+
+| Package | Native AOT | Trimming |
+|---|---|---|
+| `Alastack.HmacAuth` | Supported | Supported |
+| `Alastack.HmacAuth.AspNetCore` | Supported | Supported |
+| `Alastack.HmacAuth.Sql` | Supported | Supported |
+| `Alastack.HmacAuth.EFCore` | Not supported | Partial (see EF Core guidance) |
+| `Alastack.HmacAuth.LiteDB` | Not supported | Not supported |
+| `Alastack.HmacAuth.MongoDB` | Not supported | Not supported |
+
+The built-in credential cache serializes with `System.Text.Json` source generation, so `AddHmac` and `AddHawk` work when reflection-based serialization is disabled. When constructing `CredentialCache<T>` for your own credential type, pass its generated contract:
+
+```csharp
+var cache = new CredentialCache<MyCredential>(dataCache, jsonTypeInfo: MyCredentialJsonContext.Default.MyCredential);
+```
+
+The unsupported stores are marked with `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`, so the trim and AOT analyzers report them at the call site. Use `MemoryCredentialProvider<T>` or `SqlCredentialProvider<T, TConnection>` in Native AOT applications.
+
+## Upgrading to 2.5.0
+
+- `CredentialCache<T>` now requires the `JsonTypeInfo<T>` produced by a source-generated `JsonSerializerContext`; the reflection fallback was removed. The `AddHmac` / `AddHawk` defaults already pass the built-in contracts, so only direct `CredentialCache<T>` usage needs a change.
+- Cached credentials are serialized without indentation; entries written by 2.4.x remain readable.
+- Authorization headers must contain a space after the `Hmac` / `Hawk` scheme, and timestamps outside the Unix-seconds range (`0` to `9999-12-31`) are rejected as stale.
+- Replay detection is atomic within a single process; the distributed cache stays a best-effort second layer across instances.
+- The EFCore, LiteDB and MongoDB providers are annotated with `[RequiresUnreferencedCode]` / `[RequiresDynamicCode]`, so trimmed and Native AOT builds report them at the call site.
+
 ## Samples
 
 Runnable examples for clients, servers, every credential store and a YARP proxy topology:

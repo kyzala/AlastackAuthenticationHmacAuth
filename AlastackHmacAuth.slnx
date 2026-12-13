@@ -30,6 +30,7 @@
     <Project Path="src/Alastack.HmacAuth.Sql/Alastack.HmacAuth.Sql.csproj" />
   </Folder>
   <Folder Name="/test/">
+    <Project Path="test/Alastack.HmacAuth.AotSmoke/Alastack.HmacAuth.AotSmoke.csproj" />
     <Project Path="test/Alastack.HmacAuth.Tests/Alastack.HmacAuth.Tests.csproj" />
   </Folder>
 </Solution>

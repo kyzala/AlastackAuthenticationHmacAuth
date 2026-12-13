@@ -49,7 +49,7 @@ public class HawkHandler : AuthenticationHandler<HawkOptions>
             return HandleFailureAuthenticateResult("Missing Authorization header.");
         }
         var authorHeaderValue = authorization.First();
-        if (authorHeaderValue is null || !authorHeaderValue.StartsWith(HawkDefaults.AuthenticationScheme))
+        if (authorHeaderValue is null || !authorHeaderValue.StartsWith(HawkDefaults.AuthenticationScheme + " ", StringComparison.Ordinal))
         {
             ServerLogMessages.InvalidAuthorizationScheme(Logger, HawkDefaults.AuthenticationScheme, Request.Path);
             return HandleFailureAuthenticateResult("Invalid authorization scheme.");
@@ -68,7 +68,7 @@ public class HawkHandler : AuthenticationHandler<HawkOptions>
         }
         if (Options.MaxReplayRequestAge > 0 && Options.ReplayRequestValidator != null)
         {
-            string nonceKey = String.IsNullOrWhiteSpace(Options.CacheKeyPrefix) ? authParams.Id : $"{Options.CacheKeyPrefix}||{authParams.Id}||{authParams.Nonce}";
+            var nonceKey = CredentialResolver.GetNonceKey(Options.CacheKeyPrefix, authParams.Id, authParams.Nonce);
             var result = await Options.ReplayRequestValidator.ValidateAsync(nonceKey, authParams.Nonce, authParams.Ts, Options.MaxReplayRequestAge);
             if (result)
             {
@@ -77,31 +77,19 @@ public class HawkHandler : AuthenticationHandler<HawkOptions>
             }
         }
 
-        HawkCredential? credential = null;
-        string cacheKey = String.IsNullOrWhiteSpace(Options.CacheKeyPrefix) ? authParams.Id : $"{Options.CacheKeyPrefix}||{authParams.Id}";
-        // Get credential from cache.
-        if (Options.CredentialCacheTime > 0)
-        {
-            credential = await Options.CredentialCache.GetCredentialAsync(cacheKey);
-        }
+        var cacheKey = CredentialResolver.GetCredentialKey(Options.CacheKeyPrefix, authParams.Id);
+        var credential = await CredentialResolver.ResolveAsync(
+            Options.CredentialProvider,
+            Options.CredentialCache,
+            Options.CredentialCacheTime,
+            cacheKey,
+            authParams.Id,
+            static credential => credential.AuthKey != null,
+            Logger,
+            HawkDefaults.AuthenticationScheme);
         if (credential == null)
         {
-            // Get credential from provider.
-            try
-            {
-                credential = await Options.CredentialProvider.GetCredentialAsync(authParams.Id);
-            }
-            catch (Exception ex)
-            {
-                ServerLogMessages.CredentialProviderFailed(Logger, ex, HawkDefaults.AuthenticationScheme, authParams.Id);
-                throw;
-            }
-            if (credential == null || credential.AuthKey == null)
-            {
-                ServerLogMessages.CredentialNotFound(Logger, HawkDefaults.AuthenticationScheme, authParams.Id);
-                return HandleFailureAuthenticateResult("Invalid credential.");
-            }
-            await Options.CredentialCache.SetCredentialAsync(cacheKey, credential, Options.CredentialCacheTime);
+            return HandleFailureAuthenticateResult("Invalid credential.");
         }
 
         var crypto = Options.CryptoFactory.Create(credential.MacAlgorithm, credential.HashAlgorithm, credential.AuthKey);
@@ -109,7 +97,7 @@ public class HawkHandler : AuthenticationHandler<HawkOptions>
         if (Options.RequireTimeSkewValidation)
         {
             var serverTimestamp = TimeProvider.GetUtcNow().ToUnixTimeMilliseconds() + Options.TimeOffsetMilliseconds;
-            if (Math.Abs(serverTimestamp - authParams.Ts * 1000) > Options.TimeSkew * 1000)
+            if (!RequestTimestampValidator.IsWithinSkew(authParams.Ts, serverTimestamp, Options.TimeSkew))
             {
                 var ts = serverTimestamp / 1000;
                 ServerLogMessages.StaleTimestamp(Logger, HawkDefaults.AuthenticationScheme, authParams.Id, authParams.Ts, ts, Options.TimeSkew);
@@ -183,7 +171,7 @@ public class HawkHandler : AuthenticationHandler<HawkOptions>
     /// <returns>A task that represents the asynchronous challenge operation</returns>
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
-        if (Options.EnableChallenge && Context.Items.TryGetValue("hawk:www-authenticate", out var wwwAuthenticate))
+        if (Options.EnableChallenge && Context.Items.TryGetValue(AuthenticationFailureResult.WwwAuthenticateItemKey, out var wwwAuthenticate))
         {
             Response.Headers["WWW-Authenticate"] = (string)wwwAuthenticate!;
         }
@@ -215,12 +203,6 @@ public class HawkHandler : AuthenticationHandler<HawkOptions>
     /// <returns>An authentication failure result</returns>
     protected virtual AuthenticateResult HandleFailureAuthenticateResult(string failureMessage, long? ts = null, string? tsm = null)
     {
-        if (Options.EnableChallenge)
-        {
-            var t = ts == null ? String.Empty : $" ts=\"{ts}\", tsm=\"{tsm}\",";
-            var wwwAuthenticate = $"{HawkDefaults.AuthenticationScheme}{t} error=\"{failureMessage}\"";
-            Context.Items["hawk:www-authenticate"] = wwwAuthenticate;
-        }
-        return AuthenticateResult.Fail(failureMessage);
+        return AuthenticationFailureResult.Create(Context, Options.EnableChallenge, HawkDefaults.AuthenticationScheme, failureMessage, ts, tsm);
     }
 }

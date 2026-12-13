@@ -1,5 +1,6 @@
 using Alastack.HmacAuth.Credentials;
 using LiteDB;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Alastack.HmacAuth.LiteDB;
 
@@ -9,6 +10,8 @@ namespace Alastack.HmacAuth.LiteDB;
 /// <typeparam name="TCredential">A credential type.</typeparam>
 public class LiteDBCredentialProvider<TCredential> : ICredentialProvider<TCredential>
 {
+    private const string AotWarningMessage = "LiteDB relies on reflection-based BSON mapping and is not compatible with Native AOT. Use MemoryCredentialProvider or SqlCredentialProvider for Native AOT applications.";
+
     private LiteDatabase _database;
     private ILiteCollection<TCredential> _collection;
     private readonly BsonExpression _predicate;
@@ -24,6 +27,8 @@ public class LiteDBCredentialProvider<TCredential> : ICredentialProvider<TCreden
     /// <param name="connectionString">Database connection string.</param>
     /// <param name="collectionName">Credential collection name.</param>
     /// <param name="keyName">Credential id field name.</param>
+    [RequiresUnreferencedCode(AotWarningMessage)]
+    [RequiresDynamicCode(AotWarningMessage)]
     public LiteDBCredentialProvider(string connectionString, string collectionName, string keyName)
         : this(new LiteDBCredentialProviderSettings { ConnectionString = connectionString, CollectionName = collectionName, KeyName = keyName })
     {
@@ -33,6 +38,8 @@ public class LiteDBCredentialProvider<TCredential> : ICredentialProvider<TCreden
     /// Initializes a new instance of <see cref="LiteDBCredentialProvider{TCredential}"/>.
     /// </summary>
     /// <param name="settings"><see cref="LiteDBCredentialProviderSettings"/>.</param>
+    [RequiresUnreferencedCode(AotWarningMessage)]
+    [RequiresDynamicCode(AotWarningMessage)]
     public LiteDBCredentialProvider(LiteDBCredentialProviderSettings settings)
     {
         Settings = settings;
@@ -42,12 +49,10 @@ public class LiteDBCredentialProvider<TCredential> : ICredentialProvider<TCreden
     }
 
     /// <inheritdoc />
-    public virtual async Task<TCredential?> GetCredentialAsync(string id, CancellationToken cancellationToken = default)
+    public virtual Task<TCredential?> GetCredentialAsync(string id, CancellationToken cancellationToken = default)
     {
-        //var database = new LiteDatabase(Settings.ConnectionString);
-        //var collection = database.GetCollection<TCredential>(Settings.CollectionName);
         var credential = _collection.FindOne(_predicate, id);
-        return await Task.FromResult(credential);
+        return Task.FromResult<TCredential?>(credential);
     }
 
     /// <summary>

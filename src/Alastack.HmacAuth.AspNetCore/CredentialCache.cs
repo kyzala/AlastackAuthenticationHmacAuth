@@ -1,5 +1,5 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -15,23 +15,23 @@ public class CredentialCache<TCredential> : ICredentialCache<TCredential>
 
     private readonly ILogger _logger;
 
-    private readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNameCaseInsensitive = false,
-        PropertyNamingPolicy = null,//JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        IgnoreReadOnlyProperties = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
+    private readonly JsonTypeInfo<TCredential> _jsonTypeInfo;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CredentialCache{TCredential}"/>.
     /// </summary>
     /// <param name="dataCache"><see cref="IDataCache"/></param>
+    /// <param name="jsonTypeInfo">
+    /// The JSON contract for <typeparamref name="TCredential"/>, usually produced by a source-generated
+    /// <see cref="System.Text.Json.Serialization.JsonSerializerContext"/>. Using it keeps the cache compatible with
+    /// Native AOT and applications that disable reflection-based serialization.
+    /// </param>
     /// <param name="logger">The optional logger.</param>
-    public CredentialCache(IDataCache dataCache, ILogger? logger = null) 
-    {            
+    public CredentialCache(IDataCache dataCache, JsonTypeInfo<TCredential> jsonTypeInfo, ILogger? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
         _dataCache = dataCache;
+        _jsonTypeInfo = jsonTypeInfo;
         _logger = logger ?? NullLogger.Instance;
     }
 
@@ -39,10 +39,10 @@ public class CredentialCache<TCredential> : ICredentialCache<TCredential>
     public async Task<TCredential?> GetCredentialAsync(string key, CancellationToken cancellationToken = default)
     {
         var data = await _dataCache.GetStringAsync(key, cancellationToken);
-        if (data != null) 
+        if (data != null)
         {
             ServerLogMessages.CredentialCacheHit(_logger, key);
-            return JsonSerializer.Deserialize<TCredential>(data, _options);
+            return JsonSerializer.Deserialize(data, _jsonTypeInfo);
         }
         ServerLogMessages.CredentialCacheMiss(_logger, key);
         return default;
@@ -51,7 +51,7 @@ public class CredentialCache<TCredential> : ICredentialCache<TCredential>
     /// <inheritdoc />
     public async Task SetCredentialAsync(string key, TCredential credential, long cacheTime, CancellationToken cancellationToken = default)
     {
-        var data = JsonSerializer.Serialize<TCredential>(credential, _options);
+        var data = JsonSerializer.Serialize(credential, _jsonTypeInfo);
         await _dataCache.SetStringAsync(key, data, TimeSpan.FromSeconds(cacheTime), cancellationToken);
         ServerLogMessages.CredentialCached(_logger, key, cacheTime);
     }
